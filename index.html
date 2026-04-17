@@ -1,0 +1,928 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Les références — L'Autre Récit</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;1,400;1,600&family=Inter:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+html { scroll-behavior:smooth; }
+
+body {
+  background:#080808;
+  color:#fff;
+  font-family:'Inter', sans-serif;
+  font-weight:300;
+  line-height:1.75;
+  overflow-x:hidden;
+}
+
+/* ── HERO ── */
+.hero {
+  max-width:860px;
+  margin:0 auto;
+  padding:80px 60px 72px;
+  border-bottom:1px solid rgba(255,255,255,0.12);
+}
+
+.hero-meta {
+  font-size:10px;
+  letter-spacing:0.18em;
+  text-transform:uppercase;
+  color:#fff;
+  margin-bottom:32px;
+  display:flex;
+  align-items:center;
+  gap:14px;
+}
+.hero-meta::before {
+  content:'';
+  width:32px; height:1px;
+  background:#fff;
+}
+
+.hero-title {
+  font-family:'Playfair Display', serif;
+  font-size:clamp(42px, 6vw, 72px);
+  line-height:1.04;
+  font-weight:400;
+  letter-spacing:-0.01em;
+  margin-bottom:32px;
+}
+.hero-title em {
+  font-style:italic;
+  font-weight:400;
+}
+
+.hero-intro {
+  font-size:16px;
+  line-height:1.85;
+  color:#fff;
+  max-width:600px;
+  font-weight:300;
+}
+.hero-intro p+p { margin-top:16px; }
+
+/* ── GRAPHE ── */
+.graph-section {
+  max-width:860px;
+  margin:0 auto;
+  padding:64px 60px;
+  border-bottom:1px solid rgba(255,255,255,0.12);
+}
+
+.graph-meta {
+  font-size:10px;
+  letter-spacing:0.18em;
+  text-transform:uppercase;
+  color:#fff;
+  margin-bottom:12px;
+}
+
+.graph-axes-note {
+  font-family:'Playfair Display', serif;
+  font-style:italic;
+  font-size:14px;
+  color:#fff;
+  line-height:1.6;
+  margin-bottom:32px;
+  max-width:560px;
+}
+
+.graph-wrap {
+  position:relative;
+  width:100%;
+  height:560px;
+  border:1px solid rgba(255,255,255,0.15);
+}
+#gCanvas { display:block; width:100%; height:100%; }
+.graph-hint {
+  position:absolute;
+  bottom:12px; right:16px;
+  font-size:10px;
+  color:#fff;
+  letter-spacing:0.06em;
+  opacity:0.5;
+}
+
+/* TOOLTIP */
+#gTooltip {
+  position:fixed;
+  pointer-events:none;
+  z-index:9999;
+  background:#080808;
+  border:1px solid rgba(255,255,255,0.2);
+  padding:20px 24px;
+  max-width:280px;
+  display:none;
+}
+#gTooltip.show { display:block; }
+.tt-num {
+  font-size:9px; letter-spacing:0.16em; text-transform:uppercase;
+  color:#fff; opacity:0.5; margin-bottom:6px;
+}
+.tt-name {
+  font-family:'Playfair Display', serif;
+  font-size:19px; font-weight:400; margin-bottom:4px; color:#fff;
+}
+.tt-dates { font-size:11px; color:#fff; opacity:0.5; margin-bottom:14px; }
+.tt-quote {
+  font-family:'Playfair Display', serif;
+  font-size:12px; font-style:italic;
+  color:#fff; line-height:1.6;
+  padding-left:12px;
+  border-left:1px solid rgba(255,255,255,0.25);
+}
+
+/* ── FICHES ── */
+.fiches {
+  max-width:860px;
+  margin:0 auto;
+}
+
+/* ── FICHE INDIVIDUELLE ── */
+.fiche {
+  border-bottom:1px solid rgba(255,255,255,0.12);
+  position:relative;
+  scroll-margin-top:40px;
+}
+
+/* SVG bordure animée — uniquement sur l'état ouvert */
+.fiche-svg {
+  position:absolute;
+  top:0; left:0;
+  width:100%; height:100%;
+  pointer-events:none;
+  overflow:visible;
+  z-index:0;
+  opacity:0;
+  transition:opacity 0.3s;
+}
+.fiche.open .fiche-svg { opacity:1; }
+.fiche-svg rect {
+  fill:none;
+  stroke:#fff;
+  stroke-width:1;
+  vector-effect:non-scaling-stroke;
+  stroke-dasharray:0 9999;
+  opacity:0.55;
+  transition:stroke-dasharray 0.8s cubic-bezier(0.4,0,0.2,1);
+}
+.fiche.open .fiche-svg rect { stroke-dasharray:9999 0; }
+
+.fiche-header {
+  position:relative;
+  z-index:1;
+  padding:36px 60px;
+  display:flex;
+  align-items:baseline;
+  gap:24px;
+  cursor:pointer;
+  transition:background 0.2s;
+}
+.fiche-header:hover { background:rgba(255,255,255,0.02); }
+.fiche.open .fiche-header { background:rgba(255,255,255,0.02); }
+
+.fiche-num {
+  font-size:10px;
+  letter-spacing:0.16em;
+  text-transform:uppercase;
+  color:#fff;
+  opacity:0.7;
+  flex-shrink:0;
+  width:32px;
+}
+
+.fiche-name {
+  font-family:'Playfair Display', serif;
+  font-size:clamp(22px, 3vw, 32px);
+  font-weight:400;
+  color:#fff;
+  flex:1;
+  line-height:1.1;
+}
+
+.fiche-axis {
+  font-size:10px;
+  letter-spacing:0.12em;
+  text-transform:uppercase;
+  color:#fff;
+  opacity:0.75;
+  flex-shrink:0;
+  display:flex;
+  align-items:center;
+  gap:10px;
+}
+.fiche-axis::after {
+  content:'';
+  display:inline-block;
+  width:6px; height:6px;
+  border:1px solid rgba(255,255,255,0.4);
+  border-radius:50%;
+  transition:transform 0.3s, background 0.2s;
+}
+.fiche.open .fiche-axis::after {
+  background:rgba(255,255,255,0.6);
+  transform:scale(1.3);
+}
+
+/* Corps de la fiche */
+.fiche-body {
+  max-height:0;
+  overflow:hidden;
+  transition:max-height 0.6s cubic-bezier(0.4,0,0.2,1);
+  position:relative; z-index:1;
+}
+.fiche.open .fiche-body { max-height:1000px; }
+.fiche.open { box-shadow: 0 0 48px rgba(255,255,255,0.06), 0 0 12px rgba(255,255,255,0.03); }
+
+.fiche-inner {
+  padding:0 60px 52px;
+}
+
+/* Citation — grande, italic, aérée */
+.fiche-citation {
+  font-family:'Playfair Display', serif;
+  font-style:italic;
+  font-weight:400;
+  font-size:clamp(18px, 2.2vw, 26px);
+  line-height:1.55;
+  color:#fff;
+  padding:36px 24px 28px;
+  border-top:1px solid rgba(255,255,255,0.1);
+  border-bottom:1px solid rgba(255,255,255,0.1);
+  margin-bottom:36px;
+  position:relative;
+  transform-style:preserve-3d;
+  transition:transform 0.5s ease, box-shadow 0.3s ease;
+  will-change:transform;
+  background:#0c0c0c;
+}
+.fiche-citation-shine {
+  position:absolute;
+  inset:0;
+  pointer-events:none;
+  opacity:0;
+  transition:opacity 0.3s;
+}
+.fiche-citation:hover .fiche-citation-shine { opacity:1; }
+.fiche-citation::before {
+  content:'';
+  position:absolute;
+  left:0; top:36px; bottom:28px;
+  width:1px;
+  background:#fff;
+  opacity:0.3;
+}
+
+.fiche-citation-source {
+  display:block;
+  font-family:'Inter', sans-serif;
+  font-style:normal;
+  font-size:10px;
+  letter-spacing:0.12em;
+  text-transform:uppercase;
+  color:#fff;
+  opacity:0.7;
+  margin-top:18px;
+}
+
+/* Texte éditorial continu */
+.fiche-text {
+  font-size:15px;
+  line-height:1.85;
+  color:#fff;
+  font-weight:300;
+}
+.fiche-text p { margin-bottom:16px; }
+.fiche-text p:last-child { margin-bottom:0; }
+.fiche-text strong { font-weight:500; color:#fff; font-style:normal; }
+.fiche-text em { font-family:'Playfair Display', serif; font-style:italic; }
+
+/* Connexions */
+.fiche-connexions {
+  margin-top:32px;
+  padding-top:24px;
+  border-top:1px solid rgba(255,255,255,0.08);
+  display:flex;
+  flex-wrap:wrap;
+  gap:8px;
+  align-items:center;
+}
+.fiche-connexions-label {
+  font-size:10px;
+  letter-spacing:0.14em;
+  text-transform:uppercase;
+  color:#fff;
+  opacity:0.65;
+  margin-right:8px;
+}
+.fiche-conn-btn {
+  font-size:11px;
+  color:#fff;
+  border:1px solid rgba(255,255,255,0.2);
+  padding:5px 14px;
+  background:none;
+  cursor:pointer;
+  font-family:'Inter', sans-serif;
+  font-weight:300;
+  transition:background 0.2s, border-color 0.3s;
+  display:flex;
+  align-items:center;
+  gap:6px;
+}
+.fiche-conn-btn::before { content:'→'; opacity:0.5; }
+.fiche-conn-btn:hover {
+  background:rgba(255,255,255,0.06);
+  border-color:rgba(255,255,255,0.5);
+}
+
+/* ── SYNTHÈSE ── */
+.synthese {
+  max-width:860px;
+  margin:0 auto;
+  padding:64px 60px;
+  border-bottom:1px solid rgba(255,255,255,0.12);
+  scroll-margin-top:40px;
+}
+
+.synthese-meta {
+  font-size:10px;
+  letter-spacing:0.18em;
+  text-transform:uppercase;
+  color:#fff;
+  opacity:0.75;
+  margin-bottom:32px;
+}
+
+.synthese-title {
+  font-family:'Playfair Display', serif;
+  font-size:clamp(28px, 4vw, 48px);
+  font-weight:400;
+  line-height:1.08;
+  margin-bottom:40px;
+}
+.synthese-title em { font-style:italic; }
+
+.synthese-text {
+  font-size:15px;
+  line-height:1.9;
+  color:#fff;
+  font-weight:300;
+  max-width:720px;
+}
+.synthese-text p { margin-bottom:20px; }
+.synthese-text p:last-child { margin-bottom:0; }
+.synthese-text em {
+  font-family:'Playfair Display', serif;
+  font-style:italic;
+}
+
+/* Phrase de clôture */
+.synthese-closing {
+  margin-top:52px;
+  padding-top:40px;
+  border-top:1px solid rgba(255,255,255,0.12);
+}
+.synthese-closing-q {
+  font-family:'Playfair Display', serif;
+  font-size:clamp(20px, 3vw, 32px);
+  font-style:italic;
+  font-weight:400;
+  color:#fff;
+  line-height:1.4;
+  margin-bottom:16px;
+}
+.synthese-closing-s {
+  font-size:12px;
+  color:#fff;
+  opacity:0.45;
+  letter-spacing:0.06em;
+}
+
+/* ── VERSET ── */
+.verset {
+  max-width:860px;
+  margin:0 auto;
+  padding:64px 60px;
+  text-align:center;
+}
+.verset-text {
+  font-family:'Playfair Display', serif;
+  font-size:clamp(15px, 2vw, 22px);
+  font-style:italic;
+  font-weight:400;
+  line-height:1.7;
+  color:#fff;
+  margin-bottom:16px;
+}
+.verset-ref {
+  font-size:10px;
+  letter-spacing:0.14em;
+  text-transform:uppercase;
+  color:#fff;
+  opacity:0.65;
+}
+
+/* ── RESPONSIVE ── */
+@media(max-width:700px){
+  .hero, .graph-section, .fiches, .synthese, .verset { padding-left:28px; padding-right:28px; }
+  .fiche-header { padding:28px 28px; gap:16px; }
+  .fiche-inner { padding:0 28px 40px; }
+  .fiche-name { font-size:22px; }
+  .fiche-axis { display:none; }
+  .graph-wrap { height:280px; }
+}
+</style>
+</head>
+<body>
+
+<!-- HERO -->
+<section class="hero">
+  <div class="hero-meta">Des outils, pas des ornements</div>
+  <h1 class="hero-title">La grille<br>de <em>lecture.</em></h1>
+  <div class="hero-intro">
+    <p>Chaque auteur mobilisé ici a été choisi pour ce qu'il apporte — pas pour ce qu'il signale. Ces penseurs ne décorent pas une ligne éditoriale : ils la fondent, la structurent, la challengent.</p>
+    <p>Cette page est une porte d'entrée, pas un inventaire. Ces six-là sont l'endroit où commencer à comprendre comment on pense ici.</p>
+  </div>
+</section>
+
+<!-- GRAPHE -->
+<section class="graph-section">
+  <div class="graph-meta">Carte des connexions</div>
+  <p class="graph-axes-note">Chaque penseur est positionné selon deux axes : l'échelle à laquelle il analyse la domination — de l'individu aux structures — et la nature de sa réponse — du diagnostic à l'action. Survolez un auteur pour voir ses connexions.</p>
+  <div class="graph-wrap">
+    <canvas id="gCanvas"></canvas>
+    <div class="graph-hint">Survolez · Cliquez pour ouvrir la fiche</div>
+  </div>
+</section>
+
+<!-- TOOLTIP -->
+<div id="gTooltip">
+  <div class="tt-num" id="ttNum"></div>
+  <div class="tt-name" id="ttName"></div>
+  <div class="tt-dates" id="ttDates"></div>
+  <div class="tt-quote" id="ttQuote"></div>
+</div>
+
+<!-- FICHES -->
+<div class="fiches">
+
+  <!-- FICHE 01 BENNABI -->
+  <div class="fiche open" id="fiche-bennabi">
+    <svg class="fiche-svg" preserveAspectRatio="none"><rect x="0.5" y="0.5" width="99%" height="99%"/></svg>
+    <div class="fiche-header" onclick="toggleFiche(this.parentElement)">
+      <span class="fiche-num">/01</span>
+      <span class="fiche-name">Malek Bennabi</span>
+      <span class="fiche-axis">Colonisabilité</span>
+    </div>
+    <div class="fiche-body">
+      <div class="fiche-inner">
+        <div class="fiche-citation" data-tilt>
+          <div class="fiche-citation-shine"></div>
+          "On ne cesse d'être colonisé qu'en cessant d'être colonisable — c'est une loi immuable."
+          <span class="fiche-citation-source">Les Conditions de la Renaissance · 1949</span>
+        </div>
+        <div class="fiche-text">
+          <p>Bennabi ne parle pas du colonisateur. <strong>Il parle du colonisé.</strong> La question n'est pas "qui nous domine ?" mais "qu'avons-nous en nous qui rend la domination possible ?" Ce renversement est le cœur de sa pensée — et c'est ce qui le distingue de presque tous ses contemporains.</p>
+          <p>Le concept de <em>colonisabilité</em> désigne l'état de faiblesse structurelle d'une société qui, ayant perdu sa dynamique civilisationnelle, devient réceptive à la domination étrangère. Ce n'est pas une accusation morale — c'est un diagnostic. Et comme tout diagnostic, il ouvre sur un traitement : la réforme ne commence pas par le dehors, elle commence par la transformation du "monde des idées" avant de s'attaquer au "monde des choses".</p>
+          <p>Bennabi refuse les deux facilités symétriques : <strong>l'auto-victimisation qui renvoie tout à l'extérieur, et la naïveté qui croit qu'il suffit de changer les structures pour changer les hommes.</strong> Cette double exigence est l'ADN de L'Autre Récit. Il est le pivot intellectuel du corpus — entre Fanon qui décrit la psychologie du colonisé, et Gramsci qui théorise les structures de domination.</p>
+        </div>
+        <div class="fiche-connexions">
+          <span class="fiche-connexions-label">Résonne avec</span>
+          <button class="fiche-conn-btn" onclick="ouvrirFiche('fiche-fanon')">Fanon</button>
+          <button class="fiche-conn-btn" onclick="ouvrirFiche('fiche-gramsci')">Gramsci</button>
+          <button class="fiche-conn-btn" onclick="ouvrirFiche('fiche-sankara')">Sankara</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- FICHE 02 IBN BADIS -->
+  <div class="fiche" id="fiche-ibnbadis">
+    <svg class="fiche-svg" preserveAspectRatio="none"><rect x="0.5" y="0.5" width="99%" height="99%"/></svg>
+    <div class="fiche-header" onclick="toggleFiche(this.parentElement)">
+      <span class="fiche-num">/02</span>
+      <span class="fiche-name">Ibn Badis</span>
+      <span class="fiche-axis">Transmission</span>
+    </div>
+    <div class="fiche-body">
+      <div class="fiche-inner">
+        <div class="fiche-citation" data-tilt>
+          <div class="fiche-citation-shine"></div>
+          "Si tu enseignes à un garçon, tu as enseigné à un individu. Si tu enseignes à une fille, tu as enseigné à une nation tout entière."
+          <span class="fiche-citation-source">Discours sur l'éducation · Algérie, années 1930</span>
+        </div>
+        <div class="fiche-text">
+          <p>Cette phrase déconstruit silencieusement un récit dominant — celui qui présente l'islam comme structurellement misogyne. Ibn Badis, érudit formé à la Zaytuna, fait de l'éducation des filles une priorité explicite en 1930, sous occupation française, dans un contexte où ni le colonisateur ni une partie des élites locales ne l'y encourageaient.</p>
+          <p>La phrase n'est pas un plaidoyer pour l'égalité au sens libéral — <strong>c'est une analyse civilisationnelle.</strong> Elle dit que l'éducation d'une femme a une portée que celle d'un homme n'a pas, parce que les femmes sont les premières éducatrices des générations suivantes. C'est une pensée du temps long, de la transmission sur plusieurs générations, contre la réactivité militante qui cherche des résultats immédiats.</p>
+          <p>Sa présence dans ce corpus signale quelque chose d'important : la pensée islamique a produit ses propres réponses à la domination, sans attendre les théoriciens occidentaux. Il combat l'invisibilisation des femmes depuis l'intérieur de la tradition — ce qui est d'une autre nature que de le faire depuis l'extérieur.</p>
+        </div>
+        <div class="fiche-connexions">
+          <span class="fiche-connexions-label">Résonne avec</span>
+          <button class="fiche-conn-btn" onclick="ouvrirFiche('fiche-sankara')">Sankara</button>
+          <button class="fiche-conn-btn" onclick="ouvrirFiche('fiche-bennabi')">Bennabi</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- FICHE 03 FANON -->
+  <div class="fiche" id="fiche-fanon">
+    <svg class="fiche-svg" preserveAspectRatio="none"><rect x="0.5" y="0.5" width="99%" height="99%"/></svg>
+    <div class="fiche-header" onclick="toggleFiche(this.parentElement)">
+      <span class="fiche-num">/03</span>
+      <span class="fiche-name">Frantz Fanon</span>
+      <span class="fiche-axis">Assignation raciale</span>
+    </div>
+    <div class="fiche-body">
+      <div class="fiche-inner">
+        <div class="fiche-citation" data-tilt>
+          <div class="fiche-citation-shine"></div>
+          "D'un homme, on exigeait une conduite d'homme. De moi, une conduite d'homme noir."
+          <span class="fiche-citation-source">Peau noire, masques blancs · 1952</span>
+        </div>
+        <div class="fiche-text">
+          <p>En une phrase, Fanon décrit la violence ontologique de la racialisation : l'impossibilité d'accéder à l'universel. L'homme blanc est l'homme. Le Noir est un <em>type</em> d'homme — défini avant tout par sa couleur, jamais par son individualité, jamais par ce qu'il pense ou ce qu'il fait. La couleur précède tout le reste.</p>
+          <p>Ce mécanisme n'a pas disparu. <strong>"Terroriste", "communautariste", "radical islamisé"</strong> — ces étiquettes fonctionnent exactement de la même façon : elles apposent une catégorie avant que la personne ait eu le temps d'exister comme sujet. C'est du Fanon appliqué en direct, dans chaque journal, dans chaque débat télévisé.</p>
+          <p>La citation vient de <em>Peau noire, masques blancs</em> — son œuvre la moins citée, celle d'avant la révolution, celle de la phénoménologie et de la psychanalyse. Ce choix est délibéré. L'Autre Récit mobilise Fanon comme outil analytique, pas comme icône révolutionnaire. C'est la distinction qui compte.</p>
+        </div>
+        <div class="fiche-connexions">
+          <span class="fiche-connexions-label">Résonne avec</span>
+          <button class="fiche-conn-btn" onclick="ouvrirFiche('fiche-bennabi')">Bennabi</button>
+          <button class="fiche-conn-btn" onclick="ouvrirFiche('fiche-malcolm')">Malcolm X</button>
+          <button class="fiche-conn-btn" onclick="ouvrirFiche('fiche-gramsci')">Gramsci</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- FICHE 04 MALCOLM X -->
+  <div class="fiche" id="fiche-malcolm">
+    <svg class="fiche-svg" preserveAspectRatio="none"><rect x="0.5" y="0.5" width="99%" height="99%"/></svg>
+    <div class="fiche-header" onclick="toggleFiche(this.parentElement)">
+      <span class="fiche-num">/04</span>
+      <span class="fiche-name">Malcolm X</span>
+      <span class="fiche-axis">Médias & manipulation</span>
+    </div>
+    <div class="fiche-body">
+      <div class="fiche-inner">
+        <div class="fiche-citation" data-tilt>
+          <div class="fiche-citation-shine"></div>
+          "Si vous n'y prenez pas garde, les médias vont vous faire haïr les opprimés et aimer ceux qui les oppriment."
+          <span class="fiche-citation-source">Audubon Ballroom, Harlem · 13 décembre 1964</span>
+        </div>
+        <div class="fiche-text">
+          <p>1964. Malcolm X décrit en une phrase ce que Lippmann théorisait en 1922 dans <em>Public Opinion</em>, ce que Chomsky et Herman formaliseront en 1988 dans <em>Manufacturing Consent</em>, et ce que votre fil d'actualité reproduit chaque jour. La phrase est structurellement parfaite : mécanisme, direction, avertissement sans moralisation. Elle laisse l'agentivité au lecteur.</p>
+          <p><strong>Ce qui la distingue de l'analyse académique sur les médias, c'est qu'elle vient de l'intérieur de l'expérience.</strong> Malcolm X a été lui-même la cible de ce mécanisme — diabolisé, caricaturé, réduit à l'image du "Black radical dangereux" par une presse qui ne l'avait jamais lu. Il décrit ce qu'il a vécu, pas ce qu'il a étudié.</p>
+          <p>Sa trajectoire intellectuelle est aussi un enseignement en soi. Du séparatisme racial à la Nation of Islam, puis au sunnisme et au panhumanisme après son pèlerinage à La Mecque — une pensée en mouvement, qui se contredit, qui grandit. Ce refus du dogme est ce que Fanon appelle "découvrir sa mission", et c'est ce que L'Autre Récit pratique.</p>
+        </div>
+        <div class="fiche-connexions">
+          <span class="fiche-connexions-label">Résonne avec</span>
+          <button class="fiche-conn-btn" onclick="ouvrirFiche('fiche-gramsci')">Gramsci</button>
+          <button class="fiche-conn-btn" onclick="ouvrirFiche('fiche-fanon')">Fanon</button>
+          <button class="fiche-conn-btn" onclick="ouvrirFiche('fiche-bennabi')">Bennabi</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- FICHE 05 GRAMSCI -->
+  <div class="fiche" id="fiche-gramsci">
+    <svg class="fiche-svg" preserveAspectRatio="none"><rect x="0.5" y="0.5" width="99%" height="99%"/></svg>
+    <div class="fiche-header" onclick="toggleFiche(this.parentElement)">
+      <span class="fiche-num">/05</span>
+      <span class="fiche-name">Antonio Gramsci</span>
+      <span class="fiche-axis">Hégémonie culturelle</span>
+    </div>
+    <div class="fiche-body">
+      <div class="fiche-inner">
+        <div class="fiche-citation" data-tilt>
+          <div class="fiche-citation-shine"></div>
+          "L'indifférence est le poids mort de l'histoire."
+          <span class="fiche-citation-source">Je hais les indifférents · La Città futura · 11 février 1917</span>
+        </div>
+        <div class="fiche-text">
+          <p>Gramsci a 25 ans quand il écrit ce texte. L'Italie entre en guerre, les décisions se prennent dans l'ombre pendant que "la masse ignore, parce qu'elle ne s'en soucie pas". Sa phrase n'est pas un appel au militantisme — c'est une analyse politique. L'indifférence n'est pas neutre. Elle agit. Elle laisse le champ libre à ceux qui ont décidé d'agir, elle légitime par son silence ce qu'elle prétend ne pas choisir.</p>
+          <p><strong>Son concept central — l'<em>hégémonie culturelle</em> — est la clé de voûte de ce corpus.</strong> Dans les démocraties modernes, la domination ne passe pas principalement par la force mais par le consentement : les médias, l'école, la culture populaire fabriquent une vision du monde que les dominés finissent par intérioriser comme "normale", "naturelle", "évidente". Remettre en question cette évidence, c'est faire de la contre-hégémonie. C'est exactement ce que fait L'Autre Récit.</p>
+          <p>La coprésence de Gramsci et de Bennabi dans ce corpus n'est pas un paradoxe. Elle est la signature de la plateforme : les outils analytiques sont mobilisés là où ils se trouvent, sans allégeance de tradition.</p>
+        </div>
+        <div class="fiche-connexions">
+          <span class="fiche-connexions-label">Résonne avec</span>
+          <button class="fiche-conn-btn" onclick="ouvrirFiche('fiche-malcolm')">Malcolm X</button>
+          <button class="fiche-conn-btn" onclick="ouvrirFiche('fiche-bennabi')">Bennabi</button>
+          <button class="fiche-conn-btn" onclick="ouvrirFiche('fiche-fanon')">Fanon</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- FICHE 06 SANKARA -->
+  <div class="fiche" id="fiche-sankara">
+    <svg class="fiche-svg" preserveAspectRatio="none"><rect x="0.5" y="0.5" width="99%" height="99%"/></svg>
+    <div class="fiche-header" onclick="toggleFiche(this.parentElement)">
+      <span class="fiche-num">/06</span>
+      <span class="fiche-name">Thomas Sankara</span>
+      <span class="fiche-axis">Émancipation</span>
+    </div>
+    <div class="fiche-body">
+      <div class="fiche-inner">
+        <div class="fiche-citation" data-tilt>
+          <div class="fiche-citation-shine"></div>
+          "Il n'y a de révolution sociale véritable que lorsque la femme est libérée. Que jamais mes yeux ne voient une société où la moitié du peuple est maintenue dans le silence."
+          <span class="fiche-citation-source">L'émancipation des femmes et la lutte de libération de l'Afrique · Pathfinder Press, 2001</span>
+        </div>
+        <div class="fiche-text">
+          <p>Sankara dit ce que peu d'hommes politiques africains de son époque osaient dire. Mais ce qui rend cette citation exceptionnelle, ce n'est pas seulement son contenu — c'est sa source. Un chef d'État militaire burkinabé en 1987, qui le dit sans y être sommé par un mouvement féministe occidental, sans y être contraint par une pression institutionnelle. C'est une conviction politique ancrée dans une analyse de la domination.</p>
+          <p><strong>L'argument de Sankara est structural, pas sentimental : l'oppression se reproduit en chaîne.</strong> L'homme opprimé trouve quelqu'un à opprimer à son tour. Les femmes sont systématiquement les premières victimes de cette chaîne. <strong>Une révolution qui ne la brise pas n'est pas une révolution — c'est une rotation des dominants.</strong></p>
+          <p>Avec Ibn Badis, il forme le pôle "femmes" de ce corpus. Deux hommes, deux géographies, deux traditions — la même exigence. Sa phrase sur la décolonisation des mentalités — "nous pensons dans la mentalité du colonisateur" — en fait aussi un penseur de l'hégémonie culturelle, depuis l'Afrique, avant que le terme ne soit popularisé en France.</p>
+        </div>
+        <div class="fiche-connexions">
+          <span class="fiche-connexions-label">Résonne avec</span>
+          <button class="fiche-conn-btn" onclick="ouvrirFiche('fiche-ibnbadis')">Ibn Badis</button>
+          <button class="fiche-conn-btn" onclick="ouvrirFiche('fiche-bennabi')">Bennabi</button>
+          <button class="fiche-conn-btn" onclick="ouvrirFiche('fiche-fanon')">Fanon</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- SYNTHÈSE -->
+<section class="synthese" id="synthese">
+  <div class="synthese-meta">Synthèse</div>
+  <h2 class="synthese-title">Une <em>grille,</em><br>pas une bibliothèque.</h2>
+  <div class="synthese-text">
+    <p><em>Gramsci</em> pose la question fondamentale : comment la domination se maintient-elle sans recours permanent à la force ? Sa réponse — l'hégémonie culturelle — est le concept théorique qui sous-tend tout ce que fait L'Autre Récit. <em>Malcolm X</em> en donne l'application médiatique immédiate, depuis l'expérience d'en être la cible. <em>Fanon</em> en donne la version psychologique : le colonisé finit par voir le monde avec les yeux du colonisateur. Ces trois penseurs se lisent ensemble — Gramsci explique le mécanisme, Malcolm X en montre le vecteur, Fanon en décrit les effets intérieurs.</p>
+    <p><em>Bennabi</em> pose la question que les trois premiers ne posent pas : si la domination vient aussi de l'intérieur, par quoi commence la libération ? Sa réponse : par la transformation du "monde des idées" — les valeurs, les représentations, les structures mentales qui conditionnent le "monde des choses". <em>Ibn Badis</em> opérationnalise cette réforme dans la durée : elle passe par l'éducation, elle prend du temps, elle commence par les femmes parce qu'elles transmettent aux générations suivantes. <em>Sankara</em> réunit les deux axes : la révolution sociale est incomplète sans l'émancipation des femmes, et la décolonisation des territoires est vide sans la décolonisation des mentalités.</p>
+    <p>Ce que ces six penseurs partagent : ils refusent tous la posture du spectateur. Gramsci déteste les indifférents. Fanon parle de mission à remplir ou à trahir. Malcolm X avertit. Bennabi exige la réforme par le dedans. Ibn Badis éduque sous occupation. Sankara gouverne et théorise en même temps. Et ils ont tous payé le prix de leurs idées — Bennabi en exil, Fanon mort à 36 ans, Malcolm assassiné à 39 ans, Gramsci en prison jusqu'à la mort, Sankara abattu à 37 ans, Ibn Badis épuisé à 51 ans après 200 écoles clandestines.</p>
+    <p>Ces biographies ne sont pas des ornements. Elles sont une condition de leur autorité.</p>
+  </div>
+  <div class="synthese-closing">
+    <div class="synthese-closing-q">Ces six penseurs ne sont pas L'Autre Récit.<br>Ils sont l'endroit d'où il part.</div>
+    <div class="synthese-closing-s">Ce n'est que le prologue. Bienvenue dans le nouveau récit.</div>
+  </div>
+</section>
+
+<!-- VERSET -->
+<section class="verset">
+  <p class="verset-text">"Allah ne modifie pas l'état d'un peuple tant que les individus qui le composent ne modifient pas ce qui est en eux-mêmes."</p>
+  <span class="verset-ref">Ar-Ra'd, 13:11</span>
+</section>
+
+<!-- BOUTON ARCHITECTURE -->
+<div style="text-align:center; padding:0 0 80px;">
+  <a href="/larchitecture" style="display:inline-block; background:#fff; color:#080808; font-family:'Inter',sans-serif; font-size:12px; font-weight:500; letter-spacing:0.12em; text-transform:uppercase; padding:14px 36px; text-decoration:none; transition:opacity 0.2s;" onmouseover="this.style.opacity='0.85'" onmouseout="this.style.opacity='1'">L'architecture</a>
+</div>
+
+<script>
+// ── FICHES ──
+function toggleFiche(fiche) {
+  fiche.classList.toggle('open');
+  updateSvg(fiche);
+}
+
+function ouvrirFiche(id) {
+  var el = document.getElementById(id);
+  if (!el) return;
+  if (!el.classList.contains('open')) {
+    el.classList.add('open');
+    updateSvg(el);
+  }
+  setTimeout(function() {
+    el.scrollIntoView({ behavior:'smooth', block:'start' });
+  }, 80);
+}
+
+function updateSvg(fiche) {
+  var rect = fiche.querySelector('rect');
+  if (!rect) return;
+  setTimeout(function() {
+    var w = fiche.offsetWidth;
+    var h = fiche.offsetHeight;
+    rect.setAttribute('width', (w-1)+'px');
+    rect.setAttribute('height', (h-1)+'px');
+  }, 60);
+}
+
+function initSvgs() {
+  document.querySelectorAll('.fiche').forEach(function(f) {
+    var rect = f.querySelector('rect');
+    if (rect) {
+      rect.setAttribute('width', (f.offsetWidth-1)+'px');
+      rect.setAttribute('height', (f.offsetHeight-1)+'px');
+    }
+  });
+}
+
+setTimeout(initSvgs, 150);
+window.addEventListener('resize', initSvgs);
+
+document.querySelectorAll('.fiche-body').forEach(function(body) {
+  body.addEventListener('transitionend', function() {
+    updateSvg(body.parentElement);
+  });
+});
+
+// ── TILT CITATIONS ──
+document.querySelectorAll('[data-tilt]').forEach(function(card) {
+  var shine = card.querySelector('.fiche-citation-shine');
+  var MAX = 6;
+  card.addEventListener('mousemove', function(e) {
+    var rect = card.getBoundingClientRect();
+    var dx = (e.clientX - rect.left - rect.width/2) / (rect.width/2);
+    var dy = (e.clientY - rect.top - rect.height/2) / (rect.height/2);
+    card.style.transform = 'rotateX('+(-dy*MAX)+'deg) rotateY('+(dx*MAX)+'deg) scale3d(1.01,1.01,1.01)';
+    card.style.transition = 'transform 0.08s ease-out';
+    var px = ((e.clientX-rect.left)/rect.width*100).toFixed(1);
+    var py = ((e.clientY-rect.top)/rect.height*100).toFixed(1);
+    if(shine) shine.style.background = 'radial-gradient(circle at '+px+'% '+py+'%, rgba(255,255,255,0.07) 0%, transparent 55%)';
+  });
+  card.addEventListener('mouseleave', function() {
+    card.style.transform = 'rotateX(0deg) rotateY(0deg) scale3d(1,1,1)';
+    card.style.transition = 'transform 0.5s ease';
+    if(shine) shine.style.background = 'none';
+  });
+});
+
+// ── GRAPHE ──
+var AUTHORS = [
+  { id:'fanon',       num:'/03', name:'Frantz Fanon',   dates:'1925–1961 · Martinique/Algérie', quote:'"D\'un homme, on exigeait une conduite d\'homme. De moi, une conduite d\'homme noir."',          x:1.5, y:3.5, primary:true  },
+  { id:'bennabi',     num:'/01', name:'Malek Bennabi',   dates:'1905–1973 · Algérie',            quote:'"On ne cesse d\'être colonisé qu\'en cessant d\'être colonisable."',                              x:2.8, y:5.5, primary:true  },
+  { id:'gramsci',     num:'/05', name:'Antonio Gramsci', dates:'1891–1937 · Italie',             quote:'"L\'indifférence est le poids mort de l\'histoire."',                                             x:8.5, y:2,   primary:true  },
+  { id:'malcolm',     num:'/04', name:'Malcolm X',       dates:'1925–1965 · États-Unis',         quote:'"Les médias vont vous faire haïr les opprimés."',                                                 x:7.5, y:6.5, primary:true  },
+  { id:'ibnbadis',    num:'/02', name:'Ibn Badis',       dates:'1889–1940 · Algérie',            quote:'"Si tu enseignes à une fille, tu as enseigné à une nation."',                                    x:4.5, y:8,   primary:true  },
+  { id:'sankara',     num:'/06', name:'Thomas Sankara',  dates:'1949–1987 · Burkina Faso',       quote:'"Il n\'y a de révolution sociale véritable que lorsque la femme est libérée."',                   x:6.5, y:9,   primary:true  },
+  { id:'said',        num:'—',   name:'Edward Said',     dates:'1935–2003 · Palestine/USA',      quote:'"L\'Orient : une construction du regard occidental."',                                            x:7.2, y:2.8, primary:false },
+  { id:'becker',      num:'—',   name:'Howard Becker',   dates:'1928–2023 · États-Unis',         quote:'"Est déviant celui dont on a intérêt à dire qu\'il transgresse la norme."',                       x:3.5, y:2.5, primary:false },
+  { id:'ibnkhaldoun', num:'—',   name:'Ibn Khaldoun',    dates:'XIVe siècle · Maghreb',          quote:'"Les vaincus cherchent toujours à imiter leurs vainqueurs."',                                    x:5.5, y:1.2, primary:false }
+];
+
+var EDGES = [
+  ['fanon','bennabi'],['fanon','gramsci'],['fanon','malcolm'],
+  ['bennabi','ibnbadis'],['bennabi','sankara'],['bennabi','gramsci'],
+  ['gramsci','malcolm'],['gramsci','said'],['gramsci','becker'],
+  ['malcolm','said'],['ibnbadis','sankara'],['becker','said'],
+  ['ibnkhaldoun','bennabi']
+];
+
+var canvas = document.getElementById('gCanvas');
+var ctx = canvas.getContext('2d');
+var PAD = {t:44,r:44,b:44,l:72};
+var W=0, H=0, hovered=null;
+
+function txG(x){ return PAD.l+(x/10)*(W-PAD.l-PAD.r); }
+function tyG(y){ return PAD.t+(H-PAD.t-PAD.b)-(y/10)*(H-PAD.t-PAD.b); }
+
+function initCanvas(){
+  var wrap = document.querySelector('.graph-wrap');
+  if(!wrap) return;
+  W = wrap.offsetWidth; H = wrap.offsetHeight;
+  if(W>0&&H>0){ canvas.width=W; canvas.height=H; drawGraph(null); }
+}
+
+function drawGraph(hov){
+  if(!W||!H) return;
+  ctx.clearRect(0,0,W,H);
+
+  // Grid
+  ctx.globalAlpha=0.04; ctx.strokeStyle='#fff'; ctx.lineWidth=0.5;
+  for(var i=1;i<10;i++){
+    ctx.beginPath();ctx.moveTo(txG(i),PAD.t);ctx.lineTo(txG(i),H-PAD.b);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(PAD.l,tyG(i));ctx.lineTo(W-PAD.r,tyG(i));ctx.stroke();
+  }
+  ctx.globalAlpha=1;
+
+  // Axes
+  ctx.strokeStyle='rgba(255,255,255,0.15)'; ctx.lineWidth=1;
+  ctx.beginPath();ctx.moveTo(PAD.l,tyG(5));ctx.lineTo(W-PAD.r,tyG(5));ctx.stroke();
+  ctx.beginPath();ctx.moveTo(txG(5),PAD.t);ctx.lineTo(txG(5),H-PAD.b);ctx.stroke();
+  ctx.strokeStyle='rgba(255,255,255,0.08)';
+  ctx.strokeRect(PAD.l,PAD.t,W-PAD.l-PAD.r,H-PAD.t-PAD.b);
+
+  // Labels
+  ctx.font='300 10px Inter,sans-serif'; ctx.fillStyle='rgba(255,255,255,0.5)';
+  ctx.textAlign='left';  ctx.fillText('INDIVIDU · DIAGNOSTIC',PAD.l+6,PAD.t+14);
+  ctx.textAlign='right'; ctx.fillText('SOCIÉTÉ · DIAGNOSTIC',W-PAD.r-6,PAD.t+14);
+  ctx.textAlign='left';  ctx.fillText('INDIVIDU · ACTION',PAD.l+6,H-PAD.b-6);
+  ctx.textAlign='right'; ctx.fillText('SOCIÉTÉ · ACTION',W-PAD.r-6,H-PAD.b-6);
+  ctx.fillStyle='#fff'; ctx.font='400 12px Inter,sans-serif';
+  ctx.textAlign='left';  ctx.fillText('← Individu / Psychologie',PAD.l,tyG(5)-10);
+  ctx.textAlign='right'; ctx.fillText('Société / Structures →',W-PAD.r,tyG(5)-10);
+  // Axe Y labels - rotated on left edge, centered in each half
+  ctx.fillStyle='rgba(255,255,255,0.7)'; ctx.font='300 11px Inter,sans-serif';
+  ctx.textBaseline='middle';
+  // Action label - upper half, rotated
+  ctx.save();
+  ctx.translate(PAD.l - 18, (PAD.t + tyG(5)) / 2);
+  ctx.rotate(-Math.PI / 2);
+  ctx.textAlign='center';
+  ctx.fillText('Action / Transformation →', 0, 0);
+  ctx.restore();
+  // Diagnostic label - lower half, rotated
+  ctx.save();
+  ctx.translate(PAD.l - 18, (tyG(5) + H - PAD.b) / 2);
+  ctx.rotate(-Math.PI / 2);
+  ctx.textAlign='center';
+  ctx.fillText('← Diagnostic / Analyse', 0, 0);
+  ctx.restore();
+
+  // Edges
+  EDGES.forEach(function(e){
+    var a=AUTHORS.find(function(n){return n.id===e[0];}),b=AUTHORS.find(function(n){return n.id===e[1];});
+    if(!a||!b) return;
+    var ax=txG(a.x),ay=tyG(a.y),bx=txG(b.x),by=tyG(b.y);
+    var active=hov&&(hov.id===a.id||hov.id===b.id);
+    ctx.beginPath();ctx.moveTo(ax,ay);ctx.lineTo(bx,by);
+    ctx.strokeStyle=active?'rgba(255,255,255,0.45)':'rgba(255,255,255,0.07)';
+    ctx.lineWidth=active?1.5:0.8; ctx.stroke();
+  });
+
+  // Nodes
+  AUTHORS.forEach(function(node){
+    var nx=txG(node.x),ny=tyG(node.y),prim=node.primary,isHov=hov&&hov.id===node.id;
+    var R=prim?30:20, r=R+(isHov?7:0);
+
+    if(isHov){
+      var g=ctx.createRadialGradient(nx,ny,0,nx,ny,r+18);
+      g.addColorStop(0,'rgba(255,255,255,0.1)');g.addColorStop(1,'rgba(255,255,255,0)');
+      ctx.beginPath();ctx.arc(nx,ny,r+18,0,Math.PI*2);ctx.fillStyle=g;ctx.fill();
+    }
+
+    ctx.beginPath();ctx.arc(nx,ny,r+4,0,Math.PI*2);
+    ctx.strokeStyle=isHov?'rgba(255,255,255,0.65)':(prim?'rgba(255,255,255,0.15)':'rgba(255,255,255,0.06)');
+    ctx.lineWidth=1; ctx.stroke();
+
+    ctx.beginPath();ctx.arc(nx,ny,r,0,Math.PI*2);
+    ctx.fillStyle=isHov?'rgba(255,255,255,0.1)':(prim?'rgba(255,255,255,0.04)':'rgba(255,255,255,0.02)');
+    ctx.fill();
+    ctx.strokeStyle=isHov?'rgba(255,255,255,0.5)':(prim?'rgba(255,255,255,0.22)':'rgba(255,255,255,0.08)');
+    ctx.lineWidth=prim?1:0.6; ctx.stroke();
+
+    ctx.textAlign='center'; ctx.textBaseline='middle';
+    var parts=node.name.split(' '),first=parts[0],rest=parts.slice(1).join(' ');
+    if(prim){
+      ctx.fillStyle=isHov?'#fff':'rgba(255,255,255,0.8)';
+      ctx.font=(isHov?'500 14px':'400 13px')+" 'Playfair Display',serif";
+      ctx.fillText(first,nx,ny-(rest?4:0));
+      if(rest){
+        ctx.font='300 10px Inter,sans-serif';
+        ctx.fillStyle=isHov?'rgba(255,255,255,0.7)':'rgba(255,255,255,0.55)';
+        ctx.fillText(rest,nx,ny+6);
+      }
+    } else {
+      ctx.fillStyle=isHov?'rgba(255,255,255,0.7)':'rgba(255,255,255,0.28)';
+      ctx.font='300 10px Inter,sans-serif';
+      ctx.fillText(first,nx,ny-(rest?3:0));
+      if(rest){
+        ctx.font='300 9px Inter,sans-serif';
+        ctx.fillStyle=isHov?'rgba(255,255,255,0.55)':'rgba(255,255,255,0.25)';
+        ctx.fillText(rest,nx,ny+6);
+      }
+    }
+  });
+}
+
+function getNodeG(mx,my){
+  return AUTHORS.find(function(n){
+    var nx=txG(n.x),ny=tyG(n.y),R=n.primary?38:26;
+    return Math.sqrt((mx-nx)*(mx-nx)+(my-ny)*(my-ny))<R;
+  })||null;
+}
+
+var tooltip=document.getElementById('gTooltip');
+
+canvas.addEventListener('mousemove',function(e){
+  var rect=canvas.getBoundingClientRect(),sx=canvas.width/rect.width,sy=canvas.height/rect.height;
+  var mx=(e.clientX-rect.left)*sx,my=(e.clientY-rect.top)*sy;
+  var node=getNodeG(mx,my);
+  if(node!==hovered){hovered=node;canvas.style.cursor=node?'pointer':'default';drawGraph(node);}
+  if(node){
+    document.getElementById('ttNum').textContent=node.num;
+    document.getElementById('ttName').textContent=node.name;
+    document.getElementById('ttDates').textContent=node.dates;
+    document.getElementById('ttQuote').textContent=node.quote;
+    var tx2=e.clientX+14,ty2=e.clientY-10;
+    if(tx2+285>window.innerWidth-10) tx2=e.clientX-299;
+    if(ty2+180>window.innerHeight) ty2=e.clientY-180;
+    tooltip.style.left=tx2+'px'; tooltip.style.top=ty2+'px';
+    tooltip.classList.add('show');
+  } else { tooltip.classList.remove('show'); }
+});
+canvas.addEventListener('mouseleave',function(){hovered=null;tooltip.classList.remove('show');drawGraph(null);});
+canvas.addEventListener('click',function(e){
+  var rect=canvas.getBoundingClientRect();
+  var mx=(e.clientX-rect.left)*(canvas.width/rect.width),my=(e.clientY-rect.top)*(canvas.height/rect.height);
+  var node=getNodeG(mx,my);
+  if(node&&node.primary) ouvrirFiche('fiche-'+node.id);
+});
+
+window.addEventListener('resize',function(){initCanvas();initSvgs();});
+initCanvas();
+setTimeout(initCanvas,200);
+setTimeout(initCanvas,600);
+</script>
+</body>
+</html>
